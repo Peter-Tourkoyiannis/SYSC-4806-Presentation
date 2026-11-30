@@ -33,6 +33,12 @@ spec:
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: prod
+            - name: PAYMENT_SERVICE_ENABLED
+              value: "true"
+            - name: PAYMENT_SERVICE_URL
+              value: http://payment-service:8081
+            - name: TRACING_ENABLED
+              value: "true"
             - name: DB_URL
               value: jdbc:postgresql://postgres:5432/minishopify
             - name: DB_USERNAME
