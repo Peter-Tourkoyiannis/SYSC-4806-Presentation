@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: storefront
+  namespace: mini-shopify
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-v1
+  namespace: mini-shopify
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: storefront
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: storefront
+        version: v1
+    spec:
+      serviceAccountName: storefront
+      containers:
+        - name: storefront
+          image: storefront:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/minishopify
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storefront
+  namespace: mini-shopify
+spec:
+  selector:
+    app: storefront
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+  type: ClusterIP
