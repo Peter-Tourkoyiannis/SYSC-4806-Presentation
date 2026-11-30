@@ -13,18 +13,22 @@ public class CheckoutService {
 
     private ProductRepository productRepository;
     private OrderRepository orderRepository;
+    private final PaymentClient paymentClient;
 
-    public CheckoutService(ProductRepository productRepository, OrderRepository orderRepository) {
+    public CheckoutService(ProductRepository productRepository, OrderRepository orderRepository,
+                           PaymentClient paymentClient) {
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
+        this.paymentClient = paymentClient;
     }
-    
+
     @Transactional
     public Order checkoutCart(Map<Long, Integer> cart) {
         if (cart.isEmpty()) {
             throw new IllegalArgumentException("Cart cannot be empty!");
         }
 
+        double orderTotal = 0;
         for (Map.Entry<Long, Integer> entry : cart.entrySet()) {
             Long productId = entry.getKey();
             Integer quantity = entry.getValue();
@@ -41,10 +45,14 @@ public class CheckoutService {
             if (product.getInventory() < quantity) {
                 throw new IllegalArgumentException("Insufficient stock for requested quantity!");
             }
+            orderTotal += product.getPrice() * quantity;
         }
 
+        // The demo payment service is a stateless simulation. It does not charge money.
+        // Call it only after cart validation and before database mutation.
+        paymentClient.authorize(orderTotal);
+
         Order order = new Order();
-        double orderTotal = 0;
 
         for (Map.Entry<Long, Integer> entry : cart.entrySet()) {
             Long productId = entry.getKey();
@@ -53,7 +61,6 @@ public class CheckoutService {
             double price = product.getPrice();
             OrderItem orderItem = new OrderItem(quantity, price, product, order);
             order.addOrderItem(orderItem);
-            orderTotal += price * quantity;
             int stock = product.getInventory();
             stock -= quantity;
             product.setInventory(stock);
