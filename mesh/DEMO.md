@@ -43,6 +43,7 @@ Ensure Docker is running and port 80 is available.
     .dockerignore
     mesh/
     ├── cluster-up.sh
+    ├── demo-setup.sh
     ├── kind-config.yaml
     ├── DEMO.md
     ├── k8s/
@@ -51,6 +52,7 @@ Ensure Docker is running and port 80 is available.
     │   └── storefront-v1.yaml
     └── istio/
         ├── 01-gateway.yaml
+        ├── 02-security.yaml
         └── ingress-service-patch.yaml
 
 ## 4. Automated Setup
@@ -354,7 +356,72 @@ identity for Istio authorization policies.
 
 PostgreSQL is shared between storefront versions.
 
-## 11. Troubleshooting
+## 11. Zero-Trust Payment Demonstration
+
+Run this segment after the cluster and Mehedi's `payment-service`
+deployment are available in the `mini-shopify` namespace. The
+payment deployment must use the `app: payment-service` label and
+the `payment-service` ServiceAccount. The storefront must use the
+`storefront` ServiceAccount.
+
+Apply the policies and verify the target workloads:
+
+    bash mesh/demo-setup.sh
+
+To use a different Kubernetes context:
+
+    KUBE_CONTEXT=docker-desktop bash mesh/demo-setup.sh
+
+The script selects the requested context, waits for both deployments,
+checks the service accounts, applies `mesh/istio/02-security.yaml`,
+and lists the resulting pods and Istio security resources.
+
+### Verify Strict mTLS and Authorization Policy
+
+    kubectl get pods -n mini-shopify
+    kubectl get serviceaccount storefront payment-service -n mini-shopify
+    kubectl get peerauthentication,authorizationpolicy -n mini-shopify
+    kubectl apply --dry-run=client -f mesh/istio/02-security.yaml
+
+The namespace-level `PeerAuthentication` requires mTLS for
+sidecar-injected workloads. The payment `AuthorizationPolicy`
+allows only the Istio principal
+`cluster.local/ns/mini-shopify/sa/storefront`.
+
+### Exercise the Policy
+
+Use the storefront's normal checkout flow and confirm its call to
+the payment service succeeds. The exact payment URL, HTTP method,
+and request body depend on the deployed payment-service version.
+
+From a sidecar-injected test pod that uses the `default` ServiceAccount,
+call the payment service's configured endpoint. Istio should return
+HTTP `403`. For example, replace the URL below with the payment
+service's actual endpoint:
+
+    kubectl run unauthorized-payment-test -n mini-shopify --rm -i --restart=Never --image=curlimages/curl --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"default"}}' --command -- curl -i http://payment-service:8080/
+
+Run the same request using the permitted `storefront` ServiceAccount;
+it should reach the payment application (the application may return
+its own non-403 response for `/`):
+
+    kubectl run storefront-payment-test -n mini-shopify --rm -i --restart=Never --image=curlimages/curl --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"storefront"}}' --command -- curl -i http://payment-service:8080/
+
+To verify strict mTLS, make a plain-HTTP request from a pod with
+sidecar injection disabled; the connection must fail rather than
+reach the payment application:
+
+    kubectl run plaintext-payment-test -n mini-shopify --rm -i --restart=Never --image=curlimages/curl --overrides='{"apiVersion":"v1","metadata":{"annotations":{"sidecar.istio.io/inject":"false"}},"spec":{"serviceAccountName":"storefront"}}' --command -- curl -i --max-time 5 http://payment-service:8080/
+
+A failure at the transport layer is expected for this test and is
+distinct from the policy's HTTP `403`.
+
+> These policy checks require the payment deployment to have an
+> Istio sidecar and the labels/service account listed above. Update
+> the example URL if the payment service exposes a different port or
+> path.
+
+## 12. Troubleshooting
 
 ### Inspect Application Logs
 
@@ -401,7 +468,7 @@ Open http://localhost:8080.
 This bypasses the ingress gateway and is intended only
 for troubleshooting.
 
-## 12. Cluster Cleanup
+## 13. Cluster Cleanup
 
 WARNING: Deleting the kind cluster removes its Kubernetes
 resources, Secrets and locally stored PostgreSQL data.
@@ -413,7 +480,7 @@ are no longer required:
 
 The cluster can be recreated using the setup script.
 
-## 13. Validation Status
+## 14. Validation Status
 
 The following components have been successfully tested:
 
