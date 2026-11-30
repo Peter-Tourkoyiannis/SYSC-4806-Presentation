@@ -1,0 +1,25 @@
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: require-mtls
+  namespace: mini-shopify
+spec:
+  mtls:
+    mode: STRICT
+
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: payment-service-storefront-only
+  namespace: mini-shopify
+spec:
+  selector:
+    matchLabels:
+      app: payment-service
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/mini-shopify/sa/storefront
