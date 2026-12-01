@@ -1,0 +1,56 @@
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: storefront
+  namespace: mini-shopify
+spec:
+  host: storefront.mini-shopify.svc.cluster.local
+  trafficPolicy:
+    loadBalancer:
+      consistentHash:
+        httpCookie:
+          name: shop-affinity
+          ttl: 3600s
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2
+
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: storefront
+  namespace: mini-shopify
+spec:
+  hosts:
+    - shop.localhost
+  gateways:
+    - storefront-gateway
+  http:
+    - match:                     # beta testers always get v2
+        - headers:
+            x-beta:
+              exact: "true"
+      route:
+        - destination:
+            host: storefront.mini-shopify.svc.cluster.local
+            subset: v2
+            port:
+              number: 8080
+    - route:                     # everyone else: weighted canary
+        - destination:
+            host: storefront.mini-shopify.svc.cluster.local
+            subset: v1
+            port:
+              number: 8080
+          weight: 90
+        - destination:
+            host: storefront.mini-shopify.svc.cluster.local
+            subset: v2
+            port:
+              number: 8080
+          weight: 10

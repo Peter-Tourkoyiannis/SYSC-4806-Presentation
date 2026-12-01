@@ -497,3 +497,41 @@ The following components have been successfully tested:
 
 A complete fresh-cluster execution of the automation
 script remains to be verified.
+
+## 15. Canary and Sticky Sessions
+
+### Part A: The problem, then the sticky-session fix
+
+    kubectl scale deployment/storefront-v1 -n mini-shopify --replicas=2
+
+In the browser, add a product to the cart, then refresh /cart a few times. 
+The pod name in the badge changes, and the cart count drops to 0 and comes back, 
+because each pod has its own HTTP session.
+
+    kubectl apply -f mesh/istio/03-sticky.yaml
+
+Refresh again: same pod every time, and the cart stays. 
+Show the shop-affinity cookie in DevTools.
+
+### Part B: Canary
+
+    kubectl apply -f mesh/k8s/storefront-v2.yaml
+    kubectl rollout status deployment/storefront-v2 -n mini-shopify
+    kubectl apply -f mesh/istio/04-canary.yaml
+
+    # 50 fresh requests (no cookie) → about 45 v1 / 5 v2
+    for i in $(seq 1 50); do curl -s -H "Host: shop.localhost" http://127.0.0.1/ | grep -o 'data-version="v[12]"'; done | sort | uniq -c
+
+    # beta header → always v2
+    for i in $(seq 1 10); do curl -s -H "Host: shop.localhost" -H "x-beta: true" http://127.0.0.1/ | grep -o 'data-version="v[12]"'; done | sort | uniq -c
+
+In the browser, use a header extension such as ModHeader to set x-beta: true and show the blue v2 cards. 
+Then change the weights to 50/50 and later 0/100 in the YAML on camera, kubectl apply again, and rerun the loop. 
+You can also open Kiali (istioctl dashboard kiali) to show the split live.
+
+### To reset between takes:
+
+    kubectl delete -f mesh/k8s/storefront-v2.yaml
+    kubectl delete destinationrule storefront -n mini-shopify
+    kubectl apply -f mesh/istio/01-gateway.yaml
+    kubectl scale deployment/storefront-v1 -n mini-shopify --replicas=1
