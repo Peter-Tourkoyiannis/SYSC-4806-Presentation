@@ -11,11 +11,11 @@
 <nav th:fragment="navbar" class="navbar navbar-expand bg-body-tertiary border-bottom mb-4">
     <div class="container">
         <a class="navbar-brand fw-semibold" th:href="@{/}"
-           th:attr="data-version=${@environment.getProperty('app.version')}">
+           th:attr="data-version=${appVersion}">
             Mini-Shopify
             <span class="badge ms-1"
-                  th:classappend="${@environment.getProperty('app.version') == 'v2'} ? 'bg-primary' : 'bg-secondary'"
-                  th:text="${@environment.getProperty('app.version')} + ' · ' + ${@environment.getProperty('HOSTNAME')}">
+                  th:classappend="${appVersion == 'v2'} ? 'bg-primary' : 'bg-secondary'"
+                  th:text="${appVersion} + ' · ' + ${podName}">
                 v1 · pod
             </span>
         </a>

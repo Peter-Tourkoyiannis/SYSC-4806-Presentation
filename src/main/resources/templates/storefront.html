@@ -28,7 +28,7 @@
         This shop has no products yet.
     </p>
 
-    <div class="row mt-3" th:with="v2=${@environment.getProperty('app.version') == 'v2'}">
+    <div class="row mt-3" th:with="v2=${appVersion == 'v2'}">
         <div class="col-md-4 mb-3" th:each="product : ${shop.products}">
             <div class="card h-100" th:classappend="${v2} ? 'border-primary shadow'">
                 <img th:if="${product.imageBytes != null}"
