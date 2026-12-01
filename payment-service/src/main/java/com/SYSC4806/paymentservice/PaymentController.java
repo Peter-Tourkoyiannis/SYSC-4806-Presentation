@@ -12,10 +12,18 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.beans.factory.annotation.Value;
+import java.util.concurrent.ThreadLocalRandom;
 
 @RestController
 public class PaymentController {
     private final ObservationRegistry observations;
+
+    @Value("${payment.failure-percent:0}")
+    private int failurePercent;
+
+    @Value("${payment.delay-ms:0}")
+    private long delayMs;
 
     public PaymentController(ObservationRegistry observations) {
         this.observations = observations;
@@ -34,6 +42,28 @@ public class PaymentController {
                 || request.attemptId() == null || request.attemptId().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid simulated payment request");
         }
+
+
+        // Simulate a slow payment service.
+        if (delayMs > 0) {
+            try {
+                Thread.sleep(delayMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE);
+            }
+        }
+
+        // Simulate intermittent payment failures.
+        if (ThreadLocalRandom.current().nextInt(100) < failurePercent) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Simulated payment failure");
+        }
+
+
+
         // No external payment provider, money transfer or persistent state.
         return Observation.createNotStarted("payment.simulate", observations)
             .observe(() -> new PaymentResponse("APPROVED", UUID.randomUUID().toString(), request.attemptId()));

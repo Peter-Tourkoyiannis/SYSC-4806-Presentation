@@ -1,0 +1,17 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: payment-resilience
+  namespace: mini-shopify
+spec:
+  hosts:
+    - payment-service
+  http:
+    - fault:
+        abort:
+          percentage:
+            value: 50
+          httpStatus: 503
+      route:
+        - destination:
+            host: payment-service
