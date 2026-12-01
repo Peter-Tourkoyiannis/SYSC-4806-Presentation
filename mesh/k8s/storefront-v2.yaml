@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront-v2
+  namespace: mini-shopify
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: storefront
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: storefront
+        version: v2
+    spec:
+      serviceAccountName: storefront
+      containers:
+        - name: storefront
+          image: storefront:v1   # same build; v2 is switched on by APP_VERSION
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: APP_VERSION
+              value: v2
+            - name: PAYMENT_SERVICE_ENABLED
+              value: "true"
+            - name: PAYMENT_SERVICE_URL
+              value: http://payment-service:8081
+            - name: TRACING_ENABLED
+              value: "true"
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/minishopify
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5

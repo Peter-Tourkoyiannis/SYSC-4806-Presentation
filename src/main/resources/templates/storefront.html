@@ -28,9 +28,9 @@
         This shop has no products yet.
     </p>
 
-    <div class="row mt-3">
+    <div class="row mt-3" th:with="v2=${@environment.getProperty('app.version') == 'v2'}">
         <div class="col-md-4 mb-3" th:each="product : ${shop.products}">
-            <div class="card h-100">
+            <div class="card h-100" th:classappend="${v2} ? 'border-primary shadow'">
                 <img th:if="${product.imageBytes != null}"
                      th:src="@{/merchant/products/{id}/image(id=${product.id})}"
                      class="card-img-top" style="height: 200px; object-fit: cover;"
@@ -43,7 +43,19 @@
                         </a>
                     </h5>
                     <p class="card-text" th:text="${product.description}">Description</p>
-                    <p class="fw-bold mb-1" th:text="${#numbers.formatCurrency(product.price)}">$0.00</p>
+
+                    <!-- v1: plain bold price (unchanged) -->
+                    <p th:unless="${v2}" class="fw-bold mb-1"
+                       th:text="${#numbers.formatCurrency(product.price)}">$0.00</p>
+
+                    <!-- v2: price badge + low-stock badge -->
+                    <p th:if="${v2}" class="mb-2">
+                    <span class="badge bg-primary fs-6"
+                          th:text="${#numbers.formatCurrency(product.price)}">$0.00</span>
+                        <span th:if="${product.inventory > 0 and product.inventory <= 5}"
+                              class="badge bg-warning text-dark ms-1">Only a few left</span>
+                    </p>
+
                     <p th:if="${product.inventory > 0}" class="text-muted mb-0">
                         In stock: <span th:text="${product.inventory}">0</span>
                     </p>
